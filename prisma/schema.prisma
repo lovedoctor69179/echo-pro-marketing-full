@@ -1,0 +1,112 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String     @id @default(cuid())
+  email         String     @unique
+  name          String?
+  password      String     // bcryptjs hashed
+  language      String     @default("en") // en or es
+  credits       Int        @default(1000)
+  tier          String     @default("starter") // starter, pro, enterprise
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  conversations Conversation[]
+  generatedAssets GeneratedAsset[]
+  transactions  Transaction[]
+
+  @@index([email])
+}
+
+model Conversation {
+  id            String     @id @default(cuid())
+  userId        String
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  platform      String     // YouTube, Instagram, TikTok, LinkedIn, Twitter, Twitch
+  agentMode     String     // Marketing Strategist, Script Writer, SEO Specialist
+  brandVoice    String
+  
+  messages      String     // JSON array of messages
+  totalCost     Float      @default(0)
+  
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  generatedAssets GeneratedAsset[]
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model GeneratedAsset {
+  id            String     @id @default(cuid())
+  userId        String
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  conversationId String?
+  conversation  Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  
+  type          String     // text, image, video
+  content       String     // URL or text content
+  prompt        String?    // Original prompt used
+  
+  inputTokens   Int        @default(0)
+  outputTokens  Int        @default(0)
+  costInCredits Int        @default(0)
+  
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([userId])
+  @@index([conversationId])
+}
+
+model Transaction {
+  id            String     @id @default(cuid())
+  userId        String
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  type          String     // purchase, usage, refund
+  amount        Int        // Credits or cents
+  reason        String
+  
+  createdAt     DateTime   @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model StripeCustomer {
+  id            String     @id @default(cuid())
+  stripeId      String     @unique
+  email         String     @unique
+  
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model StripeSubscription {
+  id            String     @id @default(cuid())
+  stripeId      String     @unique
+  customerId    String
+  
+  status        String     // active, canceled, past_due
+  tier          String     // starter, pro, enterprise
+  
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
